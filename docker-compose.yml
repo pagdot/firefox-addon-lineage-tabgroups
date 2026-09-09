@@ -1,0 +1,26 @@
+# Build "Lineage Tab Groups" with web-ext inside a container.
+#
+# Usage:
+#   docker compose run --rm build
+#
+# The result is ./web-ext-artifacts/lineage_tab_groups-<version>.zip
+# (already gitignored). Lint runs first; the build is skipped if it fails.
+#
+# No Dockerfile is needed — and none is used: docker compose does not
+# support inline Dockerfiles, and for a one-shot build the official Node
+# image plus a command is all it takes. web-ext is installed globally on
+# each run; the npm cache lives in a named volume so repeat builds are fast.
+
+services:
+  build:
+    image: node:22-slim
+    working_dir: /app
+    volumes:
+      - .:/app               # extension source
+      - npm-cache:/root/.npm # persist the npm cache between runs
+    # Runs as root, so files written into web-ext-artifacts/ are
+    # root-owned on the host (disposable build output, safe to delete).
+    command: [sh, -c, "npm install --no-audit --no-fund --global web-ext@8 && web-ext lint && web-ext build --overwrite-dest"]
+
+volumes:
+  npm-cache:

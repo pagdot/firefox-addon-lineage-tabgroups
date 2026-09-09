@@ -1,24 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "New Tab Same Group",
-  "version": "1.7.0",
-  "description": "Automatically adds new tabs to the same group as the active tab in Firefox.",
+  "name": "Lineage Tab Groups",
+  "version": "1.0.0",
+  "description": "Groups new tabs with the tab that opened them, creating a native group named after that opener when needed.",
   "icons": {
-    "128": "images/new-tab-same-group-128.png"
+    "128": "images/lineage-tabgroups-128.png"
   },
   "permissions": [
     "tabs",
-    "storage"
+    "tabGroups"
   ],
   "background": {
     "scripts": [
       "background.js"
     ]
-  },
-  "action": {
-    "default_title": "New Tab Same Group",
-    "default_icon": "images/new-tab-same-group-128.png",
-    "default_popup": "options.html"
   },
   "options_ui": {
     "page": "options.html",
@@ -26,8 +21,11 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "addon@new-tab-same-group.dev",
-      "strict_min_version": "138.0"
+      "id": "addon@lineage-tab-groups.dev",
+      "strict_min_version": "139.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   }
 }

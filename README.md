@@ -1,42 +1,49 @@
-# New Tab Same Group
+# Lineage Tab Groups
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
-[![Firefox 138+](https://img.shields.io/badge/firefox-138%2B-orange)](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/)
-[![Get it on AMO](https://img.shields.io/amo/v/new-tab-same-group?label=Get%20on%20AMO)](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/)
-**Version 1.3.1**
+[![Firefox 139+](https://img.shields.io/badge/firefox-139%2B-orange)](https://addons.mozilla.org/en-US/firefox/addon/lineage-tab-groups/)
+[![Get it on AMO](https://img.shields.io/amo/v/lineage-tab-groups?label=Get%20on%20AMO)](https://addons.mozilla.org/en-US/firefox/addon/lineage-tab-groups/)
  
-**New Tab Same Group** is a Firefox extension that improves tab organization by automatically inserting new tabs into the same group as your current active tab — right after it, at the beginning, or at the end of the group, based on your preference.
-This extension only works with **native tab grouping** (Firefox 138+).
+**Lineage Tab Groups** keeps related tabs together. Every tab opened *from* another tab — link click, Ctrl+click, middle-click, `window.open` — is placed in the same tab group as the tab that opened it if it is already in a group. Both are placed together in a new tab group otherwise.
+
+Tabs with no opener (Ctrl+T, session restore, a new window) are never touched, and pinned tabs are never moved into a group — tabs opened from a pinned tab are instead grouped with their siblings. A **Group now** button in the options panel applies the same rule to tabs that are already open, collapsing opener chains into a single group.
+
+This extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/) and inspired by [Tree Style Tab](https://addons.mozilla.org/en-US/firefox/addon/tree-style-tab/). The Icon is based on [Firefox Kit with tab groups](https://github.com/FirefoxUX/acorn-icons/blob/a922261e1e0b94e7e8d5afb0e4f20c6fa6e6d062/illustrations/mobile/svg/kit/kit-tab-groups.svg).
 
 ---
 
 ## 🚀 Features
 
-- ✅ Automatically groups new tabs with the active one
-- 🎯 Choose where new tabs are inserted:
-  - **After active tab** (default)
-  - **At the beginning** of the current group
-  - **At the end** of the current group
-- 🧠 Smarter tracking of the active tab for reliable grouping across windows
-- 🖤 Fully supports Firefox's native tab groups
-- 🔒 Zero tracking, zero external dependencies
-- 🧩 Works perfectly with both **vertical tab layouts** and **classic horizontal tabs**
+- A tab opened from a link (Ctrl+click, middle-click, open in new tab) is grouped with the tab the link was clicked from
+- If that source tab isn't in a group yet, a new group is created containing both the source tab and the new tab
+- New groups are named after the initial tab
+- Pinned tabs are excluded: a pinned tab is never put into a group, and a pinned opener is never dragged into a new one — instead, the new tab joins a group with the other (unpinned) tabs that were opened from that same pinned tab (a group is created when none exists yet)
+- Tabs opened without a source (Ctrl+T, session restore, new window) are left outside any group
+- **Group now** button in the options panel: one click moves every already-open tab in the window into the group of the tab that opened it (a group is created when the opener isn't grouped yet; tabs opened from a pinned opener are grouped with their siblings)
+- Zero tracking
+- Works with both classic horizontal tabs and vertical as well
 
 ---
 
 ## 📸 Screenshots
 
-![Options page screenshot](images/new-tab-same-group-capture-2.jpg)
+![Options page screenshot](images/lineage-tabgroups-capture-1.png)
 *Screenshot of the options panel.*
 
 ---
 
 ## 🛠 Requirements
 
-- Firefox 138 or higher
+- Firefox 139 or higher
 - The browser’s native tab grouping system must be enabled
+- Other browsers with tab group support (not tested)
 
 ---
+
+## 🤖 Use of AI
+
+The code of this extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/) and extended by the use of AI, reviewed tested and reworked by me (a human). I kept it simple so I'm able to review it well enough.
+
 
 ## ⚙️ How to Enable Tab Groups in Firefox
 
@@ -58,13 +65,10 @@ If you don’t see tab groups:
 
 ---
 
-
-
 ## 🧩 Installation
 
-Download from [addons.mozilla.org](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/) (Link will point to the latest version once published)
+Download from [addons.mozilla.org](https://addons.mozilla.org/en-US/firefox/addon/lineage-tab-groups/).
 
----
 
 ## 📝 License
 
