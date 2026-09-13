@@ -4,9 +4,9 @@
 [![Firefox 139+](https://img.shields.io/badge/firefox-139%2B-orange)](https://addons.mozilla.org/en-US/firefox/addon/lineage-tab-groups/)
 [![Get it on AMO](https://img.shields.io/amo/v/lineage-tab-groups?label=Get%20on%20AMO)](https://addons.mozilla.org/en-US/firefox/addon/lineage-tab-groups/)
  
-**Lineage Tab Groups** keeps related tabs together. Every tab opened *from* another tab — link click, Ctrl+click, middle-click, `window.open` — is placed in the same tab group as the tab that opened it if it is already in a group. Both are placed together in a new tab group otherwise.
+**Lineage Tab Groups** keeps related tabs together. Every tab opened *from* another tab (link click, Ctrl+click, middle-click, `window.open`) is placed in the same tab group as the tab that opened it if it is already in a group. Both are placed together in a new tab group otherwise.
 
-Tabs with no opener (Ctrl+T, session restore, a new window) are never touched, and pinned tabs are never moved into a group — tabs opened from a pinned tab are instead grouped with their siblings. A **Group now** button in the options panel applies the same rule to tabs that are already open, collapsing opener chains into a single group.
+Tabs with no opener (Ctrl+T, session restore, a new window) are never touched, and pinned tabs are never moved into a group. Tabs opened from a pinned tab are instead grouped with their siblings. A **Group now** button in the options panel applies the same rule to tabs that are already open, collapsing opener chains into a single group.
 
 This extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US/firefox/addon/new-tab-same-group/) and inspired by [Tree Style Tab](https://addons.mozilla.org/en-US/firefox/addon/tree-style-tab/). The Icon is based on [Firefox Kit with tab groups](https://github.com/FirefoxUX/acorn-icons/blob/a922261e1e0b94e7e8d5afb0e4f20c6fa6e6d062/illustrations/mobile/svg/kit/kit-tab-groups.svg).
 
@@ -17,7 +17,7 @@ This extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US
 - A tab opened from a link (Ctrl+click, middle-click, open in new tab) is grouped with the tab the link was clicked from
 - If that source tab isn't in a group yet, a new group is created containing both the source tab and the new tab
 - New groups are named after the initial tab
-- Pinned tabs are excluded: a pinned tab is never put into a group, and a pinned opener is never dragged into a new one — instead, the new tab joins a group with the other (unpinned) tabs that were opened from that same pinned tab (a group is created when none exists yet)
+- Pinned tabs are excluded: a pinned tab is never put into a group, and a pinned opener is never dragged into a new one. Instead, the new tab joins a group with the other (unpinned) tabs that were opened from that same pinned tab (a group is created when none exists yet)
 - Tabs opened without a source (Ctrl+T, session restore, new window) are left outside any group
 - **Group now** button in the options panel: one click moves every already-open tab in the window into the group of the tab that opened it (a group is created when the opener isn't grouped yet; tabs opened from a pinned opener are grouped with their siblings)
 - Zero tracking
