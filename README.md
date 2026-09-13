@@ -28,6 +28,7 @@ This extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US
 ## 📸 Screenshots
 
 ![Options page screenshot](images/lineage-tabgroups-capture-1.png)
+
 *Screenshot of the options panel.*
 
 ---
