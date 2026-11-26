@@ -94,14 +94,20 @@ async function groupTab(newTab, src){
     // A pinned new tab never joins a group.
     if(newTab.pinned) return false;
 
-    let anchor = src;
+    // Siblings = the other unpinned tabs opened directly from the source.
+    // The new tab lands directly after the last one in window order (the
+    // source itself when it has none yet), so tabs opened from one tab
+    // keep the order in which they were opened (issue #1).
+    const all=await browser.tabs.query({windowId:newTab.windowId});
+    const sibs=all.filter(t => t.id !== newTab.id && !t.pinned && t.openerTabId === src.id)
+                  .sort((a,b)=>a.index-b.index);
+
     if(!src.pinned){
       // Source ungrouped → create a new group holding both tabs, named
       // after the initial tab (the source); source already grouped →
       // join its group.
       if(src.groupId===-1){
         if(!await createGroup([src.id,newTab.id], src.title)) return false;
-        src=await browser.tabs.get(src.id);   // fresh index
       }else{
         await browser.tabs.group({groupId:src.groupId, tabIds:[newTab.id]});
       }
@@ -109,31 +115,26 @@ async function groupTab(newTab, src){
       // Pinned source: it can never be dragged into a group → put the
       // new tab with the other (unpinned) tabs opened from the same
       // source. No such tab yet → the new tab stays out of groups.
-      const all=await browser.tabs.query({windowId:newTab.windowId});
-      const sibs=all.filter(t => t.id !== newTab.id && !t.pinned && t.openerTabId === src.id)
-                    .sort((a,b)=>a.index-b.index);
       if(!sibs.length) return false;
       const grouped=sibs.find(t=>t.groupId!==-1);
       if(grouped){
         if(newTab.groupId===grouped.groupId) return false;  // already together
         await browser.tabs.group({groupId:grouped.groupId, tabIds:[newTab.id]});
-        const members = (await browser.tabs.query({groupId: grouped.groupId})).filter(t => t.id != newTab.id)
-        anchor=members[members.length-1];   // last sibling in window order
       }else{
         // Siblings not grouped yet → one group holding all of them plus
         // the new tab, named after the pinned source.
         if(!await createGroup([...sibs.map(t=>t.id), newTab.id], src.title)) return false;
-        anchor=sibs[sibs.length-1];   // last sibling in window order
       }
     }
 
-    anchor=await browser.tabs.get(anchor.id); //refresh anchor
-    const freshNewTab=await browser.tabs.get(newTab.id); //refresh new tab
-    const anchorIdx=anchor.index > freshNewTab.index ? anchor.index : (anchor.index + 1);
+    const anchor=sibs.length ? sibs[sibs.length-1] : src;
+    const freshAnchor=await browser.tabs.get(anchor.id);   // refresh anchor
+    const freshNewTab=await browser.tabs.get(newTab.id);   // refresh new tab
 
     // Placement is fixed: the new tab lands directly after its anchor
-    // (the source tab, or the last sibling when the source is pinned).
-    await browser.tabs.move(newTab.id,{index:anchorIdx});
+    // (the last sibling, or the source tab when it has no siblings yet).
+    if(freshNewTab.index!==freshAnchor.index+1)
+      await browser.tabs.move(newTab.id,{index:freshAnchor.index+1});
     return true;
   }catch(e){ console.warn('Grouping error',e.message); }
   return false;

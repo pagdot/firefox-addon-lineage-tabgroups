@@ -17,6 +17,7 @@ This extension is based on [New Tab Same Group](https://addons.mozilla.org/en-US
 - A tab opened from a link (Ctrl+click, middle-click, open in new tab) is grouped with the tab the link was clicked from
 - If that source tab isn't in a group yet, a new group is created containing both the source tab and the new tab
 - New groups are named after the initial tab
+- Tabs opened from the same tab keep the order in which they were opened (the newest one always lands at the end of its siblings)
 - Pinned tabs are excluded: a pinned tab is never put into a group, and a pinned opener is never dragged into a new one. Instead, the new tab joins a group with the other (unpinned) tabs that were opened from that same pinned tab (a group is created when none exists yet)
 - Tabs opened without a source (Ctrl+T, session restore, new window) are left outside any group
 - **Group now** button in the options panel: one click moves every already-open tab in the window into the group of the tab that opened it (a group is created when the opener isn't grouped yet; tabs opened from a pinned opener are grouped with their siblings)
