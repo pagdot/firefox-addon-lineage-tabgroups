@@ -1,0 +1,68 @@
+# CI: build + test (lint) on every push/PR to main, plus build/test/publish
+# on GitHub releases (the signed-ready zip is attached as a release asset).
+#
+# Mirrors the local `docker compose run --rm build` (web-ext lint && web-ext
+# build), but without the container layer. web-ext is installed globally on
+# each run; the npm cache is cached by the npm cache action.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types: [created, published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'web-ext-config.mjs') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - name: Install web-ext
+        run: npm install --no-audit --no-fund --global web-ext@8
+
+      - name: Lint
+        run: web-ext lint
+
+      - name: Build
+        run: web-ext build --overwrite-dest
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-tab-groups
+          path: web-ext-artifacts/*.zip
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lineage-tab-groups
+          path: dist
+
+      - name: Attach zip to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
