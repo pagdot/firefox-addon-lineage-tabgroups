@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lineage Tab Groups",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Groups new tabs with the tab that opened them, creating a native group named after that opener when needed.",
   "icons": {
     "128": "images/lineage-tabgroups-128.png"

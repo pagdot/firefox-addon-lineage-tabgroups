@@ -171,8 +171,18 @@ async function groupTab(newTab, src){
       if(freshAnchor.groupId===freshNewTab.groupId
          && freshNewTab.index!==freshAnchor.index+1){
         const members=await browser.tabs.query({groupId:freshNewTab.groupId});
-        if(members.some(t=>t.index===freshAnchor.index+1))
+        if(members.some(t=>t.index===freshAnchor.index+1)){
           await browser.tabs.move(newTab.id,{index:freshAnchor.index+1});
+        }else{
+          // The anchor is the group's last member: "right after it" is the
+          // group's end, which a move by index cannot target without
+          // leaving the group. Swap instead — move the anchor to the new
+          // tab's place (only when the new tab sits in front of it, e.g.
+          // a group created in window order from a pinned source).
+          const last=members.reduce((m,t)=>t.index>m.index?t:m);
+          if(last.id===anchor.id && freshNewTab.index<freshAnchor.index)
+            await browser.tabs.move(anchor.id,{index:freshNewTab.index});
+        }
       }
     }else if(freshNewTab.groupId!==-1){
       const members=await browser.tabs.query({groupId:freshNewTab.groupId});

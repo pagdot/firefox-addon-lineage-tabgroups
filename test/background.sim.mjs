@@ -255,5 +255,45 @@ const oneGroup = (win, ids) => {
   check('untouched tab left alone', env.win.tabs.find(t=>t.id===5).groupId === -1);
 }
 
+/* --- 8. incremental opens from a PINNED source ---------------------------
+ * The initial group is created in window order (newest closest to the
+ * pinned source), i.e. the REVERSE of opening order — the placement
+ * logic must undo that. */
+{
+  console.log('  incremental opens from a pinned source');
+  const env = makeEnv([
+    { id: 1, title: 'S', openerTabId: null, pinned: true },
+    { id: 2, title: 'Other', openerTabId: null },
+  ]);
+  const ids = [];
+  for (let k = 0; k < 3; k++){
+    const t = env.openTab(1);
+    await env.fire(t); await settle();
+    ids.push(t.id);
+  }
+  check('pinned source stays out', env.win.tabs.find(t=>t.id===1).groupId === -1);
+  check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
+  check('all children in one group', oneGroup(env.win, ids), env.win.tabs.map(label).join(' '));
+  check('opening order kept', JSON.stringify(orderOf(env.win, ids)) === JSON.stringify(ids),
+        JSON.stringify(orderOf(env.win, ids)));
+}
+
+/* --- 9. source in a group that contains unrelated members ---------------- */
+{
+  console.log('  new tab lands right after the opener (unrelated group members present)');
+  const env = makeEnv([
+    { id: 1, title: 'S', openerTabId: null, groupId: 7 },
+    { id: 2, title: 'X', openerTabId: null, groupId: 7 },  // unrelated member after S
+  ]);
+  const a = env.openTab(1);
+  await env.fire(a); await settle();
+  const src = env.win.tabs.find(t=>t.id===1);
+  const n = env.win.tabs.find(t=>t.id===a.id);
+  check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
+  check('new tab inside the group, directly after the source',
+        n.groupId === src.groupId && n.index === src.index + 1,
+        env.win.tabs.map(label).join(' '));
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.');
 process.exit(failures ? 1 : 0);
