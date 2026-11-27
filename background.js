@@ -90,27 +90,49 @@ async function createGroup(tabIds, title){
 // Returns true when the tab was actually placed into a group.
 async function groupTab(newTab, src){
   try{
-    if(!src || newTab.windowId!==src.windowId) return false;
+    // Refresh both tabs right before deciding: several onCreated handlers
+    // run concurrently when several links are opened at once, and acting on
+    // data fetched before the others ran could split a group in two.
+    newTab=await browser.tabs.get(newTab.id);
+    src=await browser.tabs.get(src.id);
+    if(newTab.windowId!==src.windowId) return false;
     // A pinned new tab never joins a group.
     if(newTab.pinned) return false;
 
     // Siblings = the other unpinned tabs opened directly from the source.
-    // The new tab lands directly after the last one in window order (the
-    // source itself when it has none yet), so tabs opened from one tab
-    // keep the order in which they were opened (issue #1).
     const all=await browser.tabs.query({windowId:newTab.windowId});
-    const sibs=all.filter(t => t.id !== newTab.id && !t.pinned && t.openerTabId === src.id)
-                  .sort((a,b)=>a.index-b.index);
+    const sibs=all.filter(t => t.id !== newTab.id && !t.pinned && t.openerTabId === src.id);
 
     if(!src.pinned){
       // Source ungrouped → create a new group holding both tabs, named
       // after the initial tab (the source); source already grouped →
-      // join its group.
-      if(src.groupId===-1){
-        if(!await createGroup([src.id,newTab.id], src.title)) return false;
-      }else{
+      // join its group. When several tabs are opened from the source at
+      // once, the handlers race: a sibling may already be grouped (join
+      // that group, bringing the source with it), or the source may be
+      // grouped only by the time we act (join it as well).
+      const groupedSib=src.groupId===-1 ? sibs.find(t=>t.groupId!==-1) : null;
+      if(src.groupId!==-1){
         await browser.tabs.group({groupId:src.groupId, tabIds:[newTab.id]});
+      }else if(groupedSib){
+        await browser.tabs.group({groupId:groupedSib.groupId, tabIds:[src.id,newTab.id]});
+      }else{
+        // Re-check right before creating: a concurrent handler may have
+        // grouped the source while we were deciding, and creating a second
+        // group would drag it out of the first one.
+        const freshSrc=await browser.tabs.get(src.id);
+        if(freshSrc.groupId===-1){
+          if(!await createGroup([freshSrc.id,newTab.id], freshSrc.title)) return false;
+        }else{
+          await browser.tabs.group({groupId:freshSrc.groupId, tabIds:[newTab.id]});
+        }
       }
+      // Convergence: a concurrent handler may have re-grouped the source
+      // after the call above — in that case join whatever group the source
+      // is in now, so a burst of opens always ends up in a single group.
+      const freshSrc2=await browser.tabs.get(src.id);
+      const freshTab2=await browser.tabs.get(newTab.id);
+      if(freshSrc2.groupId!==-1 && freshTab2.groupId!==freshSrc2.groupId)
+        await browser.tabs.group({groupId:freshSrc2.groupId, tabIds:[newTab.id]});
     }else{
       // Pinned source: it can never be dragged into a group → put the
       // new tab with the other (unpinned) tabs opened from the same
@@ -127,14 +149,37 @@ async function groupTab(newTab, src){
       }
     }
 
-    const anchor=sibs.length ? sibs[sibs.length-1] : src;
-    const freshAnchor=await browser.tabs.get(anchor.id);   // refresh anchor
+    // Placement keeps siblings in the order in which they were opened
+    // (issue #1), also when a burst of tabs is grouped concurrently:
+    // the new tab lands directly after the sibling opened immediately
+    // before it — the sibling with the highest id below the new tab's
+    // (Firefox ids grow with creation) — or after the source when this
+    // is the first child. The oldest child of a *pinned* source (whose
+    // group holds only children of that source) goes to the front of
+    // the group instead.
+    // The tab is moved only when the target position is strictly inside
+    // the group span — an index at or past the group's last member would
+    // drag it out of the group (the burst-open regression). When the
+    // target is not in the group yet, the new tab already sits at the
+    // end of the group and ungrouped siblings join later, each landing
+    // after it.
+    const pred=sibs.filter(t=>t.id<newTab.id).sort((a,b)=>b.id-a.id)[0];
     const freshNewTab=await browser.tabs.get(newTab.id);   // refresh new tab
-
-    // Placement is fixed: the new tab lands directly after its anchor
-    // (the last sibling, or the source tab when it has no siblings yet).
-    if(freshNewTab.index!==freshAnchor.index+1)
-      await browser.tabs.move(newTab.id,{index:freshAnchor.index+1});
+    if(pred || !src.pinned){
+      const anchor=pred||src;
+      const freshAnchor=await browser.tabs.get(anchor.id); // refresh anchor
+      if(freshAnchor.groupId===freshNewTab.groupId
+         && freshNewTab.index!==freshAnchor.index+1){
+        const members=await browser.tabs.query({groupId:freshNewTab.groupId});
+        if(members.some(t=>t.index===freshAnchor.index+1))
+          await browser.tabs.move(newTab.id,{index:freshAnchor.index+1});
+      }
+    }else if(freshNewTab.groupId!==-1){
+      const members=await browser.tabs.query({groupId:freshNewTab.groupId});
+      const first=members.reduce((m,t)=>t.index<m.index?t:m);
+      if(freshNewTab.index!==first.index)
+        await browser.tabs.move(newTab.id,{index:first.index});
+    }
     return true;
   }catch(e){ console.warn('Grouping error',e.message); }
   return false;
