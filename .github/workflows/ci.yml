@@ -39,6 +39,9 @@ jobs:
       - name: Install web-ext
         run: npm install --no-audit --no-fund --global web-ext@8
 
+      - name: Behavioural tests (tab grouping invariants)
+        run: node test/background.sim.mjs
+
       - name: Lint
         run: web-ext lint
 

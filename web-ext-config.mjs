@@ -23,6 +23,9 @@ export default {
     // Build tooling: never part of the running extension.
     'docker-compose.yml',
     'web-ext-config.mjs',
+    // Behavioural tests (run by CI via `node test/background.sim.mjs`).
+    'test',
+    'test/**',
     // Screenshots used by the README; only the manifest icon is needed.
     'images/*',
     '!images/lineage-tabgroups-128.png',
