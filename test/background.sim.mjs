@@ -61,12 +61,24 @@ function makeWindow(tabs){
           const ordered = [...win.tabs].sort((a,b)=>a.index-b.index).filter(t=>ids.includes(t.id));
           win.tabs = [ ...rest.slice(0, firstIdx), ...ordered.map(t=>({ ...t, groupId: gid })), ...rest.slice(firstIdx) ];
         } else {
-          for (const id of [...new Set(tabIds)].reverse()){
+          // Firefox: a tab joining an existing group is inserted at its
+          // WINDOW position when that lies inside the group's span
+          // (confirmed against real Firefox: a tab opened from a source
+          // lands right after the source, not at the group's end),
+          // otherwise it is appended at the group's end.
+          for (const id of [...new Set(tabIds)]){
             const t = byId(id);
-            if (!t) continue;
-            const groupEnd = Math.max(...win.tabs.filter(m => m.groupId === groupId).map(m => m.index));
-            win.tabs.splice(t.index, 1);
-            win.tabs.splice(groupEnd, 0, { ...t, groupId });
+            if (!t || t.groupId === groupId) continue;
+            const span = win.tabs.filter(m => m.groupId === groupId && m.id !== id).map(m => m.index);
+            const inSpan = span.length === 0
+              || (t.index > Math.min(...span) && t.index < Math.max(...span));
+            if (inSpan){
+              win.tabs[t.index] = { ...t, groupId };   // stays in place
+            } else {
+              const groupEnd = Math.max(...win.tabs.filter(m => m.groupId === groupId && m.id !== id).map(m => m.index));
+              win.tabs.splice(t.index, 1);
+              win.tabs.splice(groupEnd, 0, { ...t, groupId });
+            }
           }
         }
         assign();
@@ -99,9 +111,14 @@ const orderOf = (win, ids) => [...win.tabs].filter(t=>ids.includes(t.id))
 function makeEnv(initial){
   const { browser, win, kickedOut } = makeWindow(initial);
   const openTab = (openerId, pinned=false) => {
+    const opener = win.tabs.find(x => x.id === openerId);
+    // Firefox natively opens a new tab directly after its source, and —
+    // when the source is in a group — INSIDE that group (this is the
+    // state the background script sees at onCreated time; the code under
+    // test may then adjust it).
     const t = { id: 1000 + openTab.n++, title: 'T'+openTab.n, pinned,
-                openerTabId: openerId, windowId: 1, groupId: -1, index: 0 };
-    const idx = win.tabs.find(x => x.id === openerId).index + 1;
+                openerTabId: openerId, windowId: 1, groupId: opener.groupId, index: 0 };
+    const idx = opener.index + 1;
     win.tabs.splice(idx, 0, t);
     win.tabs.forEach((x,i)=>x.index=i);
     return { ...t };
@@ -140,7 +157,13 @@ const oneGroup = (win, ids) => {
         JSON.stringify(orderOf(env.win, ids)));
 }
 
-/* --- 2. incremental: tabs one by one from one source -------------------- */
+/* --- 2. incremental: tabs one by one from one source --------------------
+ * The first child is born ungrouped (S is still ungrouped) and creates
+ * the group. From then on every child is born INSIDE the group, directly
+ * after the source (native Firefox placement) — and per policy the
+ * extension never moves a tab that is already in the group, so later
+ * children stack after the source in REVERSE opening order (vanilla
+ * Firefox behaviour). No tab may be kicked out or re-ordered otherwise. */
 {
   console.log('  incremental: tabs opened one by one (settled)');
   const env = makeEnv([
@@ -155,8 +178,9 @@ const oneGroup = (win, ids) => {
   }
   check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
   check('source + all children in one group', oneGroup(env.win, [1, ...ids]), env.win.tabs.map(label).join(' '));
-  check('opening order kept', JSON.stringify(orderOf(env.win, ids)) === JSON.stringify(ids),
-        JSON.stringify(orderOf(env.win, ids)));
+  check('later children stack after the source, untouched [S,c,b,a]',
+        JSON.stringify(orderOf(env.win, [1, ...ids])) === JSON.stringify([1, ...[...ids].reverse()]),
+        env.win.tabs.map(label).join(' '));
 }
 
 /* --- 3. single tab from a source already inside a group ------------------ */
@@ -292,6 +316,61 @@ const oneGroup = (win, ids) => {
   check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
   check('new tab inside the group, directly after the source',
         n.groupId === src.groupId && n.index === src.index + 1,
+        env.win.tabs.map(label).join(' '));
+}
+
+/* --- 10. real-world repro: child of a child, then a new child of root ---
+ * [base,a1,a2,a3] grouped. Open b1 from a1 -> [base,a1,b1,a2,a3].
+ * Open c1 from base: Firefox natively puts c1 in the group right after
+ * base — the code must NOT touch it, and a3 must NOT jump to the front
+ * (regression of the swap-branch bug, 2025-07-23).
+ * Final: [base,c1,a1,b1,a2,a3]. */
+{
+  console.log('  repro: base + a1/a2/a3, then b1 from a1, then c1 from base');
+  const env = makeEnv([
+    { id: 1, title: 'base', openerTabId: null },
+  ]);
+  const a1 = env.openTab(1), a2 = env.openTab(1), a3 = env.openTab(1);
+  await env.fire(a1); await settle();
+  await env.fire(a2); await settle();
+  await env.fire(a3); await settle();
+  check('setup: one group in open order', oneGroup(env.win, [1, a1.id, a2.id, a3.id])
+        && JSON.stringify(orderOf(env.win, [1, a1.id, a2.id, a3.id])) === JSON.stringify([1, a1.id, a2.id, a3.id]),
+        env.win.tabs.map(label).join(' '));
+  const b1 = env.openTab(a1.id);  // from a1
+  await env.fire(b1); await settle();
+  check('after b1 from a1: [base,a1,b1,a2,a3]',
+        JSON.stringify(orderOf(env.win, [1, a1.id, b1.id, a2.id, a3.id])) === JSON.stringify([1, a1.id, b1.id, a2.id, a3.id]),
+        env.win.tabs.map(label).join(' '));
+  const c1 = env.openTab(1);
+  await env.fire(c1); await settle();
+  check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
+  check('all five in one group', oneGroup(env.win, [1, a1.id, b1.id, a2.id, a3.id, c1.id]),
+        env.win.tabs.map(label).join(' '));
+  check('final order [base,c1,a1,b1,a2,a3] (c1 native spot, a3 untouched)',
+        JSON.stringify(orderOf(env.win, [1, a1.id, b1.id, a2.id, a3.id, c1.id])) === JSON.stringify([1, c1.id, a1.id, b1.id, a2.id, a3.id]),
+        env.win.tabs.map(label).join(' '));
+}
+
+/* --- 11. burst from an ALREADY-GROUPED source ----------------------------
+ * Native placement puts each new tab in the group after the source.
+ * Policy: tabs already in the group are never re-ordered, so they keep
+ * the window order Firefox created (newest first, right after the source). */
+{
+  console.log('  burst from an already-grouped source: never re-ordered');
+  const env = makeEnv([
+    { id: 1, title: 'base', openerTabId: null, groupId: 4 },
+    { id: 2, title: 'M', openerTabId: null, groupId: 4 },
+  ]);
+  const x1 = env.openTab(1), x2 = env.openTab(1), x3 = env.openTab(1);
+  env.fire(x1); env.fire(x2); env.fire(x3);   // worst-case interleaving
+  await settle();
+  check('no tab kicked out of its group', env.kickedOut.length === 0, env.kickedOut.join(', '));
+  check('all stay in the one native group', oneGroup(env.win, [1, 2, x1.id, x2.id, x3.id])
+        && env.win.tabs.find(t=>t.id===x1.id).groupId === 4,
+        env.win.tabs.map(label).join(' '));
+  check('window order left as Firefox created it [base,x3,x2,x1,M]',
+        JSON.stringify(orderOf(env.win, [1, 2, x1.id, x2.id, x3.id])) === JSON.stringify([1, x3.id, x2.id, x1.id, 2]),
         env.win.tabs.map(label).join(' '));
 }
 

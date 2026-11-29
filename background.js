@@ -99,6 +99,17 @@ async function groupTab(newTab, src){
     // A pinned new tab never joins a group.
     if(newTab.pinned) return false;
 
+    // When a link is opened from a tab that is already in a group, Firefox
+    // itself places the new tab in that group, directly after the source —
+    // exactly where we would put it. In that case we leave it alone: any
+    // move would only yank the tab around visibly for no benefit.
+    // Placement is needed only when the tab is NOT in the source's group
+    // yet: it was opened from a pinned tab (whose group must not be used),
+    // it has to be dragged into an existing group, or no group exists yet
+    // (we create one below).
+    const nativeGroup=newTab.groupId;
+    const placeTab=nativeGroup===-1 || src.pinned || nativeGroup!==src.groupId;
+
     // Siblings = the other unpinned tabs opened directly from the source.
     const all=await browser.tabs.query({windowId:newTab.windowId});
     const sibs=all.filter(t => t.id !== newTab.id && !t.pinned && t.openerTabId === src.id);
@@ -149,7 +160,9 @@ async function groupTab(newTab, src){
       }
     }
 
-    // Placement keeps siblings in the order in which they were opened
+    // Placement is SKIPPED entirely when the tab is already in the
+    // source's group (its native spot, directly after the source).
+    // Otherwise it keeps siblings in the order in which they were opened
     // (issue #1), also when a burst of tabs is grouped concurrently:
     // the new tab lands directly after the sibling opened immediately
     // before it — the sibling with the highest id below the new tab's
@@ -165,7 +178,7 @@ async function groupTab(newTab, src){
     // after it.
     const pred=sibs.filter(t=>t.id<newTab.id).sort((a,b)=>b.id-a.id)[0];
     const freshNewTab=await browser.tabs.get(newTab.id);   // refresh new tab
-    if(pred || !src.pinned){
+    if(placeTab && (pred || !src.pinned)){
       const anchor=pred||src;
       const freshAnchor=await browser.tabs.get(anchor.id); // refresh anchor
       if(freshAnchor.groupId===freshNewTab.groupId
@@ -173,18 +186,16 @@ async function groupTab(newTab, src){
         const members=await browser.tabs.query({groupId:freshNewTab.groupId});
         if(members.some(t=>t.index===freshAnchor.index+1)){
           await browser.tabs.move(newTab.id,{index:freshAnchor.index+1});
-        }else{
+        }else if(freshNewTab.index<freshAnchor.index){
           // The anchor is the group's last member: "right after it" is the
-          // group's end, which a move by index cannot target without
-          // leaving the group. Swap instead — move the anchor to the new
-          // tab's place (only when the new tab sits in front of it, e.g.
-          // a group created in window order from a pinned source).
-          const last=members.reduce((m,t)=>t.index>m.index?t:m);
-          if(last.id===anchor.id && freshNewTab.index<freshAnchor.index)
-            await browser.tabs.move(anchor.id,{index:freshNewTab.index});
+          // group's end. Take the anchor's own window index instead —
+          // that stays inside the group span, and once the new tab is
+          // removed the anchor shifts left, so the new tab ends up right
+          // after it (the group's end).
+          await browser.tabs.move(newTab.id,{index:freshAnchor.index});
         }
       }
-    }else if(freshNewTab.groupId!==-1){
+    }else if(placeTab && freshNewTab.groupId!==-1){
       const members=await browser.tabs.query({groupId:freshNewTab.groupId});
       const first=members.reduce((m,t)=>t.index<m.index?t:m);
       if(freshNewTab.index!==first.index)
